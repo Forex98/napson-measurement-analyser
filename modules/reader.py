@@ -1,89 +1,53 @@
-from point import Point
+import csv
 
 class CsvReader:
-    
-    _HEADER_MARKER: str = '\"PointNo\"'
-    _POINT_MARKER: str = '\"POINT\"'
+    """
+    @brief Reads a CSV measurement file.
 
-    def __init__(self, filename: str):
+    This class is responsible only for loading the CSV file
+    into memory. No interpretation of the measurement data
+    is performed here.
 
+    The file contents are stored as a list of rows where each
+    row is represented as a list of values.
+
+    @note Parsing of metadata and measurement points is delegated
+    to the LineAnalyser class.
+    """
+    def __init__(self, filename: str) -> None:
+        """
+        @brief Creates a CSV reader and loads the file.
+        @param filename Path to the CSV file to read.
+        """
         self.filename = filename
-        self.metadata: dict = {}
-        self.points: list[Point] = []
-        self.keys: list[str] | None = None       
-        self._parse()
+        self.content: list[list[str]] = []
+        self._read()
 
-    @staticmethod
-    def rm_char(string: str) -> str:
+    def __str__(self) -> str:
 
-        need2rm = '\"\n'
+        """
+        @brief Returns a readable representation of the file.
 
-        return string.translate(str.maketrans('','',need2rm))
+        @return String representation of the loaded CSV content.
+        """
+        return '\n'.join(['\n'.join(row) for row in self.content])
 
-    @staticmethod
-    def dictionary_keys(header: str) -> list[str]:
+    def contains_word(self, word: str) -> bool:
+        """
+        @brief Checks whether a word appears in the CSV content.
 
-        return header.split(',')
+        @param word Word to search for.
+        @return True if the word is present, otherwise False.
+        """
+        return any(word in row for row in self.content)
 
-    @staticmethod
-    def float_converter(value: str) -> float | str:
+    def _read(self) -> None:
+        """
+        @brief Reads the CSV file into memory.
 
-        if value is None:
-
-            return None
-
-        try:
-            return float(value)
-
-        except ValueError:
-            return value
-
-    def clean_up_values(self, values: list[str]) -> list[str | float]:
-
-        for i, value in enumerate(values):
-
-            value = self.rm_char(value)
-            value = self.float_converter(value.strip())
-            values[i] = value
-
-        return values
-
-    def process_metadata_line(self, line: str) -> None:
-
-            key, value = line.split(',')
-            key = self.rm_char(key)
-            value = self.rm_char(value)
-            value = self.float_converter(value)
-            self.metadata[key] = value
-
-    def process_point_line(self, line: str) -> None:
-
-        values: list[str] = line.split(',')
-        values = self.clean_up_values(values)
-        dictionary: dict[str, float | str | None] = dict(zip(self.keys, values))
-        point = Point(dictionary)
-        self.points.append(point)
-
-    def _parse(self) -> None:
-
-        with open(self.filename, 'r') as f:
-
-            line = f.readline()
-
-            while self._HEADER_MARKER not in line:
-
-                self.process_metadata_line(line)
-                line = f.readline()
-            
-            line = self.rm_char(line)
-            self.keys = self.dictionary_keys(line)
-            line = f.readline()
-
-            while self._POINT_MARKER in line:
-
-                self.process_point_line(line)
-                line = f.readline()
-
-
-
-
+        The file is parsed using Python's csv module and stored
+        in self.content as a list of rows.
+        """
+        with open(self.filename, mode='r', encoding='utf-8', newline='') as csvfile:
+            reader = csv.reader(csvfile, delimiter=',', quoting=csv.QUOTE_NONNUMERIC)
+            self.content = list(reader)
