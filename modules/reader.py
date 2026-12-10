@@ -24,13 +24,12 @@ class CsvReader:
         self._read()
 
     def __str__(self) -> str:
-
         """
         @brief Returns a readable representation of the file.
 
         @return String representation of the loaded CSV content.
         """
-        return '\n'.join(['\n'.join(row) for row in self.content])
+        return '\n'.join([str(row) for row in self.content])
 
     def contains_word(self, word: str) -> bool:
         """
