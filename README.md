@@ -1,180 +1,176 @@
 # Napson Wafer Analysis
 
-[![Standard README compliant](https://img.shields.io/badge/readme%20style-standard-brightgreen.svg?style=flat-square)](https://github.com/richardlitt/standard-readme)
+[Standard README](https://github.com/RichardLitt/standard-readme) inspired
 
-A Python toolkit for parsing, organasing, and analysing wafer sheet-resistance measurements exported from Napson probe systems.
+A Python toolkit for reading, organising, and visualising wafer sheet-resistance measurements exported from Napson probe systems.
 
-The project converts raw CSV measurement files into Python objects that can be used for statistical analysis, wafer mapping, visualisation, and process monitoring.
+The project converts CSV measurement files into structured Python objects and generates interpolated wafer maps. It is being developed as a modular foundation for wafer characterisation and process analysis.
+
+## Install
+
+Clone the repository:
+
+```bash
+git clone git@github.com:Forex98/napson-measurement-analyser.git
+cd napson-measurement-analyser
+```
+
+This project requires Python 3.8+ and standard scientific libraries.
+
+Install all dependencies via pip:
+
+```bash
+pip install numpy matplotlib scipy
+```
 
 ## Features
-* Automatic discovery of measurement files
-* CSV parsing using Python's standard csv module
-* Extraction of measurement metadata
-* Conversion of measurement rows into structured Point objects
-* Separation between data loading, parsing, and analysis
-* Foundation for wafer-map generation and contour plotting
-* Fully type-hinted codebase 
 
-## Project Architecture
+- Discover CSV measurement files on disk.
+- Read CSV content using Python's standard `csv` module.
+- Extract measurement metadata and individual measurement points.
+- Represent measurements with `MeasurementMetadata` and `Point` objects.
+- Interpolate sheet resistance on a two-dimensional grid using SciPy's `griddata` (cubic interpolation).
+- Mask the interpolated grid outside the circular wafer boundary.
+- Display sheet-resistance maps with Matplotlib, including a colour bar, wafer boundary, edge-exclusion boundary, and measured-point markers.
+- Keep file discovery, reading, interpretation, interpolation, and plotting separate.
 
-At moment, the software is organised using the following approach:
+> **Development status:** This is an evolving scientific tool. Input-data validation is not yet implemented, and interpolated maps should not be treated as additional experimental measurements.
+
+## Architecture
+
+The processing pipeline is organised into distinct components:
+
+```text
+Napson CSV files
+       |
+       v
+  DataLoader        Discover file paths
+       |
+       v
+  CsvReader         Read raw CSV rows
+       |
+       v
+  LineAnalyser      Interpret the measurement format
+       |
+       +----> MeasurementMetadata
+       |
+       +----> list[Point]
+                    |
+                    v
+                 WaferMap          Generate interpolated grid
+                    |
+                    v
+              WaferMapPlotter      Render the wafer map
 ```
-CSV File
-    │
-    ▼
-DataLoader
-    │
-    ▼
-CsvReader
-    │
-    ▼
-LineAnalyser
-    │
-    ├── MeasurementMetadata
-    │
-    └── Point
-```
 
-## DataLoader
+### Components
 
-Responsible for locating measurement files on disk.
+| Component | Responsibility |
+| --- | --- |
+| `DataLoader` | Find measurement CSV files and return their paths. |
+| `CsvReader` | Read CSV files into rows without interpreting measurement meaning. |
+| `LineAnalyser` | Separate metadata and measurement rows, then construct domain objects. |
+| `MeasurementMetadata` | Store wafer-level information such as diameter, recipe, and resistance statistics supplied by the file. |
+| `Point` | Represent one measurement location, including coordinates and measured quantities. |
+| `WaferMap` | Extract numerical data, construct an interpolation grid, and apply the wafer mask. |
+| `WaferMapPlotter` | Render the interpolated map, colour bar, wafer outline, edge-exclusion outline, and measurement points. |
 
-Responsibilities:
+## Wafer-map generation
 
-* Verify that the measurement directory exists
-* Search recursively for CSV files
-* Return a list of file paths
+`WaferMap` uses the measurement coordinates (`X`, `Y`) and average sheet resistance (`Ave`) from the Napson CSV data.
 
-## CsvReader
+1. Create a regular grid spanning the wafer diameter (currently `300 × 300` positions).
+2. Estimate sheet resistance on the grid with `scipy.interpolate.griddata(..., method="cubic")`.
+3. Mask grid positions outside the wafer radius.
+4. Pass the prepared grid to `WaferMapPlotter` for display.
 
-Responsible for reading CSV files.
+`WaferMapPlotter` displays the interpolated resistance with `imshow()` and adds:
 
-Responsibilities:
+- A colour bar labelled in Ω/sq.
+- The physical wafer boundary.
+- A dashed edge-exclusion boundary.
+- Black markers for measurement points inside the accepted region and red markers for excluded points.
 
-* Open CSV files
-* Convert rows into Python lists
-* Store raw file contents
+The current edge-exclusion default is **12 mm**. It controls which measured points are marked as included or excluded; it does **not** remove edge measurements from the interpolation.
 
-The reader does not interpret measurement data.
+**Scientific note:** Cubic interpolation can introduce artificial extrema, and regions outside the convex hull of the measured positions may remain undefined. The map is a visual estimate between measured locations, not a denser set of physical measurements.
 
-## LineAnalyser
+## Example usage
 
-Responsible for interpreting CSV content.
+The following illustrates the intended workflow using the current classes:
 
-Responsibilities:
-
-* Separate metadata rows from measurement rows
-* Build MeasurementMetadata objects
-* Build Point objects
-
-## MeasurementMetadata
-
-Represents wafer information such as:
-
-* Measurement date
-* Operator
-* Recipe name
-* Wafer diameter
-* Average sheet resistance
-* Uniformity
-
-## Point
-
-Represents a single measurement location on the wafer.
-
-Typical attributes include:
-
-* Point number
-* Position (X, Y)
-* Angle
-* Distance from center
-* Voltage
-* Current
-* Average resistance
-* Standard deviation
-* Thickness
-
-## Example Usage
-
-Based on the current implementation in main:
 ```python
 from pathlib import Path
+import matplotlib.pyplot as plt
 
 from modules.dataloader import DataLoader
 from modules.reader import CsvReader
 from modules.lineanalyser import LineAnalyser
+from modules.wafermap import WaferMap
+from modules.plotmap import WaferMapPlotter
 
-measurements_path = Path("measurements")
+loader = DataLoader(Path("measurements"))
 
-loader = DataLoader(measurements_path)
-
-files = loader.discover_files()
-
-for file in files:
-
+for file in loader.discover_files():
     reader = CsvReader(file)
-
     analyser = LineAnalyser(reader.content)
 
-    metadata, points = analyser._parse()
+    wafer_map = WaferMap(analyser.metadata, analyser.points)
+    plotter = WaferMapPlotter(wafer_map, edge_exclusion=15.0)
+    plotter.plot()
 
-    print(metadata.res_ave)
-    print(points[0].x)
-    print(points[0].y)
-    print(points[0].ave)
+plt.show()
 ```
 
-## Folder Structure
+> Adjust module import paths to match the repository layout. This example assumes `LineAnalyser` exposes `metadata` and `points` after construction.
 
-```
+## Project structure
+
+```text
 project/
-│
-├── measurements/
-│   ├── wafer_01.csv
-│   ├── wafer_02.csv
-│   └── ...
-│
+├── measurements/           # Napson CSV input files
 ├── modules/
-│   ├── classes.py
-│   ├── dataloader.py
-│   ├── lineanalyser.py
-│   └── reader.py
-│
-├── results/
-│
-└── main.py
+│   ├── classes.py          # MeasurementMetadata and Point
+│   ├── dataloader.py       # File discovery
+│   ├── reader.py           # Raw CSV reading
+│   ├── lineanalyser.py     # Measurement parsing
+│   ├── wafermap.py         # Grid generation and interpolation
+│   └── plotmap.py          # Wafer-map visualisation
+├── results/                # Optional output directory
+├── main.py
+└── README.md
 ```
 
-## Current Status
+## Current status and roadmap
 
-Implemented:
+### Implemented
 
-* CSV discovery
-* CSV reading
-* Metadata extraction
-* Point generation
-* Object-oriented data model
+- [x] CSV file discovery and reading
+- [x] Metadata and point extraction
+- [x] Object-oriented measurement representation
+- [x] Sheet-resistance grid generation and cubic interpolation
+- [x] Circular wafer masking
+- [x] Basic wafer-map plotting and colour bar
+- [x] Wafer and edge-exclusion outlines
+- [x] Included/excluded measurement-point markers
 
-Planned:
+### Planned
 
-* Validation of measurement file structure
-* Mandatory metadata verification
-* Point consistency checking
-* Duplicate point detection
-* Statistical consistency checks
-* Automatic wafer map generation
-* Thickness and sheet resistance contour maps
+- [ ] Validate CSV structure, required columns, and mandatory metadata
+- [ ] Validate numeric values, missing data, and wafer geometry
+- [ ] Detect duplicate or inconsistent measurement points
+- [ ] Add automated tests and clearer error reporting
+- [ ] Make interpolation method, grid size, and plotting options configurable
+- [ ] Compare interpolation methods and handle undefined regions explicitly
+- [ ] Support consistent colour scales across multiple wafer maps
+- [ ] Implement verified wafer-uniformity and statistical calculations
+- [ ] Extend visualisation to thickness and other measured quantities
+- [ ] Export figures and analysis results
 
-## Design Philosophy 
+## Design philosophy
 
-The project follows a simple separation of concerns:
+Each component has one primary responsibility. Reading and interpreting CSV files are kept separate from numerical interpolation and plotting. This allows the measurement format, interpolation approach, and visual presentation to evolve independently.
 
-| Component | Responsibility |
-| :--- | :--- |
-| DataLoader | Find data files |
-| CsvReader | Read files |
-| LineAnalyser |	Parse content |
-| MeasurementMetadata |Store metadata |
-| Point | Store measurement data |
+## Authors
 
-Each class performs one specific task and avoids mixing data loading, parsing, analysis, and visualisation.
+**Alessandro Forese** and **Sebastién Perrin**

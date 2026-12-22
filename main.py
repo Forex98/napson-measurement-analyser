@@ -2,9 +2,8 @@ from pathlib import Path
 from modules.dataloader import DataLoader
 from modules.reader import CsvReader
 from modules.lineanalyser import LineAnalyser
-
-
-filename = '/mnt/c/Users/alessandro.forese/Documents/rta-19-11-26/slot-21-19-11-26.csv'
+from modules.wafermap import WaferMap
+from modules.plotmap import WaferMapPlotter 
 
 def main() -> int:
     
@@ -24,9 +23,12 @@ def main() -> int:
     for file in files:
 
         csv = CsvReader(file)
+        print(csv)
         analyser = LineAnalyser(csv.content)
         metadata, points = analyser._parse()
-        print(points[0].comment)
+        wafermap = WaferMap(metadata, points)
+        plotter = WaferMapPlotter(wafermap)
+        fig, ax = plotter.plot()
 
     return 0
 
