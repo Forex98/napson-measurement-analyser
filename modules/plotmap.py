@@ -7,14 +7,14 @@ from mpl_toolkits.axes_grid1 import make_axes_locatable
 
 class WaferMapPlotter:
 
-    def __init__(self, wafer_map: WaferMap, edge_exclusion: float = 15.0) -> None:
+    def __init__(self, wafer_map: WaferMap, edge_exclusion: float = 12.0) -> None:
 
         self.wafer_map = wafer_map
         self.fig, self.ax = plt.subplots()
         self.edge_exclusion = edge_exclusion
 
-    def plot(self) -> None:
-        """Coordinate the visualization."""
+    def plot(self) -> tuple[Figure, Axes]:
+        """Coordinate the visualisation."""
         x = self.wafer_map.x
         y = self.wafer_map.y
 
@@ -24,8 +24,8 @@ class WaferMapPlotter:
 
         image = self._plot_wafer_map()
         self._add_colorbar(image)
-        self._add_contour()
-        self._add_ee_contour()
+        self._add_wafer_boundary()
+        self._add_edge_exclusion_boundary()
 
         self.ax.scatter(
             x[mask_ee],
@@ -43,6 +43,8 @@ class WaferMapPlotter:
 
         self.ax.set_aspect("equal")
         plt.show()
+        
+        return self.fig, self.ax 
 
     def _plot_wafer_map(self) -> AxesImage:
         """Display the interpolated resistance map."""
@@ -83,7 +85,7 @@ class WaferMapPlotter:
             "Rsheet (Ohm/sq)"
         )
 
-    def _add_contour(self) -> None:
+    def _add_wafer_boundary(self) -> None:
 
         wafer = plt.Circle(
             (0, 0),
@@ -100,7 +102,7 @@ class WaferMapPlotter:
         """Radius of the wafer region after edge exclusion, in mm."""
         return self.wafer_map.wafer_radius - self.edge_exclusion
 
-    def _add_ee_contour(self) -> None:
+    def _add_edge_exclusion_boundary(self) -> None:
 
         ee_circle = plt.Circle(
             (0, 0),
