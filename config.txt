@@ -1,0 +1,36 @@
+# Configuration for Napson 
+# Sheet Resistance Measurements
+# Format: KEY = VALUE
+
+# MRFEA and Plasma properties - Constants
+EDGE_EXCLUSION = 13
+GRID_SIZE = 300
+METHOD = 'cubic'
+COLOR_MAP = 'jet'
+
+# Plot style
+FIGSIZE = (10, 8)
+FONTSIZE = 14
+LINE_WIDTH = 1
+LINE_STYLE_1 = '-'
+LINE_STYLE_2 = '--'
+MARKER = '.'
+MARKER_2 = '*'
+GRID_TRANSPARENCY = 0.7
+
+
+# Booleans
+VERBOSE = True
+SAVE_PLOTS = True
+PLOT_RATIO = True
+PLOT_DERIVATIVE = False
+METHOD_COMPARISON = True
+
+# Folder names to exclude from the analysis (exact names, one per list entry)
+EXCLUDED_FOLDERS = [plots, docs, latex, html, images]
+
+# Name of folder measurements
+MEASUREMENTS_FOLDER = 'measurements'
+
+# Name results folder
+RESULTS_FOLDER = 'results'
